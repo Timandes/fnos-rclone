@@ -215,9 +215,14 @@ def fetch(inputs: Path, artifacts: list) -> None:
             continue
         if not artifact['url'].startswith('https://'):
             raise ValueError('only HTTPS download URLs are allowed')
+        print(f"Downloading {artifact['filename']} from {artifact['url']}", flush=True)
         with tempfile.TemporaryDirectory(dir=inputs) as temporary:
             path = Path(temporary) / artifact['filename']
-            with urllib.request.urlopen(artifact['url'], timeout=120) as response, path.open('wb') as output:
+            # The upstream CDN rejects the generic Python-urllib User-Agent.
+            request = urllib.request.Request(artifact['url'], headers={
+                'User-Agent': 'fnos-rclone/0.1.0 (+https://github.com/Timandes/fnos-rclone)',
+            })
+            with urllib.request.urlopen(request, timeout=120) as response, path.open('wb') as output:
                 shutil.copyfileobj(response, output)
             checked_input(Path(temporary), artifact)
             path.rename(target)
