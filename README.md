@@ -6,6 +6,8 @@
 
 结构参考 [Timandes/fnos-pbs-client-cli](https://github.com/Timandes/fnos-pbs-client-cli)。本项目不是 rclone 或飞牛官方发布。
 
+[更新记录](ChangeLog.md) · [0.1.0 飞牛发布资料](docs/release/0.1.0.md)
+
 ## 安装与使用
 
 从 [Build signed FPK](https://github.com/Timandes/fnos-rclone/actions/workflows/sign-fpk.yml) 最近成功的 main 运行下载 Artifact，解压 ZIP，在飞牛应用中心选择「手动安装」导入其中的签名 FPK。应用 0.1.0 已在 x86-64 fnOS 1.2.0800 验证安装、命令链接和卸载；详见[实机与 CI 验收记录](docs/validation/2026-12-09-github-nas11.md)。签名不等于通过飞牛商店审核，系统仍可能显示第三方应用提示。
