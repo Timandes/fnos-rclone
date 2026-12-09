@@ -8,7 +8,9 @@
 
 ## 安装与使用
 
-在飞牛应用中心选择「手动安装」，导入签名 FPK。当前本地构建的 `dist/local-debug/cn.timandes.fnos.rclone.fpk` 是 `--nosign` 调试包，仅用于本地测试；尚未验证 fnOS 实机安装，请勿作为正式发行包分发。
+从 [Build signed FPK](https://github.com/Timandes/fnos-rclone/actions/workflows/sign-fpk.yml) 最近成功的 main 运行下载 Artifact，解压 ZIP，在飞牛应用中心选择「手动安装」导入其中的签名 FPK。应用 0.1.0 已在 x86-64 fnOS 1.2.0800 验证安装、命令链接和卸载；详见[实机与 CI 验收记录](docs/validation/2026-12-09-github-nas11.md)。签名不等于通过飞牛商店审核，系统仍可能显示第三方应用提示。
+
+本地构建的 `dist/local-debug/cn.timandes.fnos.rclone.fpk` 是 `--nosign` 调试包，仅用于本地测试，请勿作为正式发行包分发。
 
 安装使用飞牛原生 [`usr-local-linker.bin`](https://developer.fnnas.com/docs/core-concepts/resource/) 注册原命令名 `rclone`，预期系统入口为 `/usr/local/bin/rclone`：
 
@@ -85,9 +87,9 @@ env -i PATH=/usr/bin:/bin \
   /bin/sh scripts/smoke_test.sh "$PWD/dist/cli-stage/app/bin/rclone"
 ```
 
-该脚本只使用临时配置和临时本地目录，验证版本、空配置、本地 copy/sync/check、删除传播、中文及空格路径、环境变量定义的 local remote。GitHub Actions 在无网络、非 root、只读容器里运行此脚本。当前项目尚未推送远端，未实际运行 Actions 或 Linux smoke。
+该脚本只使用临时配置和临时本地目录，验证版本、空配置、本地 copy/sync/check、删除传播、中文及空格路径、环境变量定义的 local remote。GitHub Actions 已在无网络、非 root、只读 Linux 容器里执行通过，NAS-11 普通账户通过正式安装的命令链接运行也已通过。
 
-真实 fnOS 还需要验证应用中心安装、全局命令链接、升级及卸载行为，以及用户所需云端的授权、DNS、TLS 和传输。不要用构建成功替代这些实机验收。
+应用中心安装、全局命令链接、卸载以及真实 DNS/TLS 访问已经过 NAS-11 验证。跨版本升级和用户所需云端的真实授权、传输仍需分别验收；现有测试只使用空配置和临时本地数据。
 
 ## 签名和 GitHub Actions
 
@@ -108,7 +110,7 @@ python3 -m scripts.build_cli build --output dist/signed \
 python3 -m scripts.build_cli verify --signed dist/signed/cn.timandes.fnos.rclone.fpk
 ```
 
-签名检查要求 fnpack 原生 `META-INF/signature.json`、`checksums.json`、`developer.crt` 为非空普通文件；这是结构检查，不替代密码学验签或 fnOS 安装验证。脚本不输出原始 fnpack 签名日志。当前尚未验证真实签名流程，也未配置自动 Release 发布。
+签名检查要求 fnpack 原生 `META-INF/signature.json`、`checksums.json`、`developer.crt` 为非空普通文件；这是结构检查，不替代密码学验签。脚本不输出原始 fnpack 签名日志。真实 CI 签名、产物上传和 fnOS 安装已验证；未配置自动 Release 发布。
 
 ## 许可证
 
