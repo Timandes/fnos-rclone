@@ -2,12 +2,18 @@ name: CLI FPK
 
 on:
   push:
-    branches: [main, develop]
+    branches: [main, develop, 'release/**']
   pull_request:
   workflow_dispatch:
+  release:
+    types: [published]
 
 permissions:
   contents: read
+
+concurrency:
+  group: cli-fpk-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   verify:
@@ -17,6 +23,11 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           persist-credentials: false
+      - name: Require release tag to match application version
+        if: github.event_name == 'release'
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: python3 -m scripts.check_release --tag "$RELEASE_TAG"
       - name: Test packaging boundaries
         run: python3 -m unittest discover -s tests -v
       - name: Fetch pinned official inputs
@@ -39,3 +50,49 @@ jobs:
           python3 -m scripts.build_cli verify dist/debug/cn.timandes.fnos.rclone.fpk
           cd dist/debug
           sha256sum --check cn.timandes.fnos.rclone.fpk.sha256
+
+  publish:
+    if: github.event_name == 'release'
+    needs: verify
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: fpk-release
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Fetch pinned official inputs
+        run: python3 -m scripts.build_cli fetch
+      - name: Build and verify signed FPK
+        env:
+          FNPACK_KEY_B64: ${{ secrets.FNPACK_KEY_B64 }}
+          FNPACK_CERT_B64: ${{ secrets.FNPACK_CERT_B64 }}
+        run: |
+          set -euo pipefail
+          test -n "$FNPACK_KEY_B64" && test -n "$FNPACK_CERT_B64" || {
+            echo 'Missing signing secrets in fpk-release.' >&2
+            exit 1
+          }
+          umask 077
+          signing=$(mktemp -d "$RUNNER_TEMP/rclone-release-sign.XXXXXXXX")
+          trap 'rm -rf -- "$signing"' EXIT
+          printf '%s' "$FNPACK_KEY_B64" | base64 --decode > "$signing/developer.key"
+          printf '%s' "$FNPACK_CERT_B64" | base64 --decode > "$signing/developer.crt"
+          test -s "$signing/developer.key" && test -s "$signing/developer.crt"
+          unset FNPACK_KEY_B64 FNPACK_CERT_B64
+          python3 -m scripts.build_cli build --output "$RUNNER_TEMP/fpk-release" \
+            --key "$signing/developer.key" --cert "$signing/developer.crt"
+          python3 -m scripts.build_cli verify --signed "$RUNNER_TEMP/fpk-release/cn.timandes.fnos.rclone.fpk"
+      - name: Upload signed FPK and SHA-256 to the published Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        working-directory: ${{ runner.temp }}/fpk-release
+        run: |
+          set -euo pipefail
+          sha256sum --check cn.timandes.fnos.rclone.fpk.sha256
+          gh release upload "$RELEASE_TAG" cn.timandes.fnos.rclone.fpk cn.timandes.fnos.rclone.fpk.sha256
