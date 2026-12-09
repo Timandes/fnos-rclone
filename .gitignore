@@ -1,0 +1,8 @@
+/inputs/
+/dist/
+/.venv/
+/.superpowers/
+__pycache__/
+*.pyc
+*.key
+*.crt

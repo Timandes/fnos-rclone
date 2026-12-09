@@ -1,0 +1,41 @@
+name: CLI FPK
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Test packaging boundaries
+        run: python3 -m unittest discover -s tests -v
+      - name: Fetch pinned official inputs
+        run: python3 -m scripts.build_cli fetch
+      - name: Prepare and run the official executable in isolation
+        run: |
+          set -euo pipefail
+          python3 -m scripts.build_cli prepare --destination dist/cli-stage
+          for script in packages/cli/cmd/* scripts/smoke_test.sh; do sh -n "$script"; done
+          docker run --rm --network none --read-only --user 65534:65534 \
+            --cap-drop ALL --security-opt no-new-privileges \
+            --tmpfs /tmp:rw,nosuid,nodev,size=64m \
+            -v "$PWD/dist/cli-stage/app:/app:ro" \
+            -v "$PWD/scripts/smoke_test.sh:/smoke_test.sh:ro" \
+            debian:bookworm-slim /bin/sh /smoke_test.sh /app/bin/rclone
+      - name: Build and read back native FPK (local debug only)
+        run: |
+          set -euo pipefail
+          python3 -m scripts.build_cli build --output dist/debug
+          python3 -m scripts.build_cli verify dist/debug/cn.timandes.fnos.rclone.fpk
+          cd dist/debug
+          sha256sum --check cn.timandes.fnos.rclone.fpk.sha256
