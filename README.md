@@ -10,7 +10,7 @@
 
 ## 安装与使用
 
-从 [Build signed FPK](https://github.com/Timandes/fnos-rclone/actions/workflows/sign-fpk.yml) 最近成功的 main 运行下载 Artifact，解压 ZIP，在飞牛应用中心选择「手动安装」导入其中的签名 FPK。应用 0.1.0 已在 x86-64 fnOS 1.2.0800 验证安装、命令链接和卸载；详见[实机与 CI 验收记录](docs/validation/2026-12-09-github-nas11.md)。签名不等于通过飞牛商店审核，系统仍可能显示第三方应用提示。
+从 [GitHub Releases](https://github.com/Timandes/fnos-rclone/releases) 下载对应版本的签名 FPK 和 SHA-256 校验文件，在飞牛应用中心选择「手动安装」导入 FPK。也可从 [Build signed FPK](https://github.com/Timandes/fnos-rclone/actions/workflows/sign-fpk.yml) 最近成功的 main 运行下载测试 Artifact。应用 0.1.0 已在 x86-64 fnOS 1.2.0800 验证安装、命令链接和卸载；详见[实机与 CI 验收记录](docs/validation/2026-12-09-github-nas11.md)。签名不等于通过飞牛商店审核，系统仍可能显示第三方应用提示。
 
 本地构建的 `dist/local-debug/cn.timandes.fnos.rclone.fpk` 是 `--nosign` 调试包，仅用于本地测试，请勿作为正式发行包分发。
 
@@ -95,14 +95,16 @@ env -i PATH=/usr/bin:/bin \
 
 ## 签名和 GitHub Actions
 
-`CLI FPK` 工作流在 PR、main/develop 推送或手动触发时运行测试、固定输入校验、隔离 Linux smoke、调试打包与回读；不上传未签名调试产物。
+`CLI FPK` 工作流在 PR、main/develop/release 分支推送、手动触发或 Release 正式发布时运行测试、固定输入校验、隔离 Linux smoke、调试打包与回读；不上传未签名调试产物。
+
+发布 GitHub Release 后，同一工作流等待上述验证通过，再由 `publish` 任务使用官方 fnpack 构建签名包并上传到该 Release。标签必须是 `v` 加 manifest 中的应用版本，例如 `v0.1.0`；不一致时在签名前失败。发布只上传 `cn.timandes.fnos.rclone.fpk` 和 `.fpk.sha256`，不覆盖已经存在的同名附件。
 
 `Build signed FPK` 在 main 推送或 main 手动触发时执行同样的测试，并使用 GitHub `fpk-release` 环境中的：
 
 - `FNPACK_CERT_B64`：官方开发者证书文件的 Base64。
 - `FNPACK_KEY_B64`：匹配私钥文件的 Base64。
 
-签名成功后上传 FPK 和 SHA-256，Artifact 保留 30 天，运行摘要提供下载链接。新仓库需要自行配置这两项机密；本项目不会读取其他项目的私钥。请将该环境限制为受信任的 main 分支。
+main 签名工作流上传 FPK 和 SHA-256 到 Artifact，保留 30 天，运行摘要提供下载链接；Release 工作流直接上传正式附件。新仓库需要自行配置这两项机密；本项目不会读取其他项目的私钥。签名环境应只允许受信任的 main 分支及发行标签，本仓库配置为 main 和 `v*` 标签。
 
 本地已有官方证书时，可指定文件路径：
 
@@ -112,7 +114,7 @@ python3 -m scripts.build_cli build --output dist/signed \
 python3 -m scripts.build_cli verify --signed dist/signed/cn.timandes.fnos.rclone.fpk
 ```
 
-签名检查要求 fnpack 原生 `META-INF/signature.json`、`checksums.json`、`developer.crt` 为非空普通文件；这是结构检查，不替代密码学验签。脚本不输出原始 fnpack 签名日志。真实 CI 签名、产物上传和 fnOS 安装已验证；未配置自动 Release 发布。
+签名检查要求 fnpack 原生 `META-INF/signature.json`、`checksums.json`、`developer.crt` 为非空普通文件；这是结构检查，不替代密码学验签。脚本不输出原始 fnpack 签名日志。真实 CI 签名、测试产物上传和 fnOS 安装已验证。
 
 ## 许可证
 
